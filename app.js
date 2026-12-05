@@ -13,11 +13,36 @@ let db = { shop: {}, barbers: [], services: [], products: [] };
 let cart = emptyCart();
 let tab = 'kasir';
 let range = 'hari';
+let step = 'pilih';      // pilih | bayar
+let kind = 'service';    // tab daftar di kasir
+let section = null;      // sub-halaman Atur
 let renderSeq = 0;
 
 function emptyCart() {
-  return { id: crypto.randomUUID(), items: {}, barber: '', name: '', phone: '', pay: 'tunai', queueId: null, disc: '', discType: 'rp', cash: '' };
+  return { id: crypto.randomUUID(), items: {}, barber: '', name: '', phone: '', pay: 'tunai', queueId: null,
+    disc: '', discType: 'rp', cash: '', showDisc: false, showCust: false };
 }
+
+const digits = v => Number(String(v).replace(/\D/g, '')) || 0;
+const grouped = v => String(v).replace(/\D/g, '') ? digits(v).toLocaleString('id-ID') : '';
+// Input uang otomatis diberi titik ribuan saat diketik.
+const bindMoney = (el, onValue) => el && (el.oninput = () => { el.value = grouped(el.value); onValue?.(el.value); });
+const initials = n => n.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+
+function header(title, onBack) {
+  $('#title').textContent = title;
+  $('#back').hidden = !onBack;
+  $('#back').onclick = onBack || null;
+}
+// Bar aksi yang menempel di bawah, selalu terjangkau jempol.
+function dock(html) {
+  $('#dock').innerHTML = html;
+  $('#dock').hidden = !html;
+  document.body.classList.toggle('docked', !!html);
+}
+const segmented = (attr, options, current) => `<div class="seg">${Object.entries(options).map(([k, v]) =>
+  `<button type="button" data-${attr}="${k}" aria-pressed="${current === k}">${v}</button>`).join('')}</div>`;
+const empty = text => `<p class="empty">${text}</p>`;
 
 function toast(msg) {
   const t = $('#toast');
@@ -47,9 +72,10 @@ async function loadMaster() {
 function showLogin() {
   nav.hidden = true;
   sheet.close();
-  $('#title').textContent = 'Nook';
+  dock('');
+  header('Nook');
   view.innerHTML = `
-    <form id="login" class="card stack">
+    <form id="login" class="panel stack">
       <h2>Masuk kasir</h2>
       <label>Email<input name="email" type="email" autocomplete="username" required></label>
       <label>Kata sandi<input name="password" type="password" autocomplete="current-password" required></label>
@@ -79,115 +105,170 @@ async function start() {
 
 async function go(next) {
   tab = next;
-  for (const b of nav.children) b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
-  view.innerHTML = '<p class="muted">Memuat…</p>';
+  step = 'pilih';
+  section = null;
+  for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
+  nav.hidden = false;
+  dock('');
+  header({ kasir: db.shop.name, antrian: 'Antrian', laporan: 'Laporan', atur: 'Atur' }[tab]);
+  view.innerHTML = empty('Memuat…');
+  scrollTo(0, 0);
   const seq = ++renderSeq;
   await run(null, () => ({ kasir, antrian, laporan, atur })[tab](seq));
 }
 
 /* ---------- Kasir ---------- */
-const digits = s => Number(String(s).replace(/\D/g, '')) || 0;
+const cartLines = () => Object.values(cart.items);
+const cartCount = () => cartLines().reduce((n, l) => n + l.qty, 0);
+const cartSubtotal = () => cartLines().reduce((t, l) => t + l.price * l.qty, 0);
 function discountAmount() {
-  const sub = cartSubtotal();
-  const v = digits(cart.disc);
+  const sub = cartSubtotal(), v = digits(cart.disc);
   return Math.min(sub, cart.discType === 'pct' ? Math.round(sub * Math.min(v, 100) / 100) : v);
 }
-function changeText() {
-  if (!cart.cash) return 'Kosongkan jika uang pas.';
-  const diff = digits(cart.cash) - cartTotal();
-  return diff < 0 ? 'Kurang ' + rp(-diff) : 'Kembalian ' + rp(diff);
-}
-// Memperbarui angka tanpa menggambar ulang, supaya keyboard HP tidak tertutup.
-function refreshTotals() {
-  const d = discountAmount();
-  $('#discInfo').textContent = d ? `Subtotal ${rp(cartSubtotal())} − diskon ${rp(d)}` : '';
-  if ($('#change')) $('#change').textContent = changeText();
-  $('#pay').textContent = 'Bayar ' + rp(cartTotal());
-}
-const cartLines = () => Object.values(cart.items);
-const cartSubtotal = () => cartLines().reduce((s, l) => s + l.price * l.qty, 0);
 const cartTotal = () => cartSubtotal() - discountAmount();
+const needsBarber = () => !cart.barber && cartLines().some(l => l.kind === 'service');
 
 function kasir() {
-  $('#title').textContent = db.shop.name;
+  if (step === 'bayar' && cartLines().length) return bayar();
+  step = 'pilih';
+  nav.hidden = false;
+  header(db.shop.name);
+  const barbers = db.barbers.filter(x => x.active);
   const services = db.services.filter(x => x.active);
   const products = db.products.filter(x => x.active);
-  const barbers = db.barbers.filter(x => x.active);
-  const tile = (kind, x) => {
-    const qty = cart.items[x.id]?.qty || 0;
-    const out = kind === 'product' && x.stock < 1;
-    return `<button class="tile${qty ? ' on' : ''}" data-add="${kind}:${x.id}" ${out ? 'disabled' : ''}>
-      <span>${esc(x.name)}</span><b>${rp(x.price)}</b>
-      ${kind === 'product' ? `<small>${out ? 'Habis' : 'Stok ' + x.stock}</small>` : ''}
-      ${qty ? `<i>${qty}</i>` : ''}</button>`;
-  };
 
   if (!services.length && !products.length) {
-    view.innerHTML = `<div class="card stack"><h2>Mulai dari sini</h2>
-      <p>Tambahkan barber dan layanan dulu di menu Atur.</p>
+    dock('');
+    view.innerHTML = `<div class="panel stack"><h2>Mulai dari sini</h2>
+      <p>Tambahkan barber dan layanan dulu.</p>
       <button class="primary" id="toAtur">Buka Atur</button></div>`;
     $('#toAtur').onclick = () => go('atur');
     return;
   }
+  if (!products.length) kind = 'service';
+  if (barbers.length === 1) cart.barber = barbers[0].id;
+
+  const row = x => {
+    const qty = cart.items[x.id]?.qty || 0;
+    const out = kind === 'product' && x.stock < 1;
+    return `<li class="item${qty ? ' on' : ''}">
+      <button class="pick" data-add="${x.id}" ${out ? 'disabled' : ''}>
+        <span>${esc(x.name)}</span>
+        <small>${rp(x.price)}${kind === 'product' ? (out ? ', habis' : `, stok ${x.stock}`) : ''}</small>
+      </button>
+      ${qty ? `<div class="step"><button data-less="${x.id}" aria-label="Kurangi ${esc(x.name)}">−</button><b>${qty}</b><button data-add="${x.id}" aria-label="Tambah ${esc(x.name)}">+</button></div>`
+        : `<button class="plus" data-add="${x.id}" aria-label="Tambah ${esc(x.name)}" ${out ? 'disabled' : ''}>+</button>`}
+    </li>`;
+  };
+  const list = kind === 'service' ? services : products;
 
   view.innerHTML = `
-    <h3>Barber</h3>
-    <div class="chips">${barbers.map(b => `<button data-barber="${b.id}" aria-pressed="${cart.barber === b.id}">${esc(b.name)}</button>`).join('') || '<span class="muted">Belum ada barber</span>'}</div>
-    <h3>Layanan</h3><div class="grid">${services.map(x => tile('service', x)).join('')}</div>
-    ${products.length ? `<h3>Produk</h3><div class="grid">${products.map(x => tile('product', x)).join('')}</div>` : ''}
-    ${cartLines().length ? `
-      <h3>Pesanan</h3>
-      <div class="card stack">
-        ${cartLines().map(l => `<div class="row"><span>${esc(l.name)} × ${l.qty}</span><span class="end">${rp(l.price * l.qty)}</span>
-          <button class="small" data-less="${l.id}" aria-label="Kurangi ${esc(l.name)}">−</button></div>`).join('')}
-        <label>Nama pelanggan (opsional)<input id="cName" value="${esc(cart.name)}"></label>
-        <label>Nomor WhatsApp (opsional)<input id="cPhone" inputmode="tel" placeholder="08…" value="${esc(cart.phone)}"></label>
-        <div class="chips">${Object.entries(PAY).map(([k, v]) => `<button data-pay="${k}" aria-pressed="${cart.pay === k}">${v}</button>`).join('')}</div>
-        <label>Diskon (opsional)<input id="cDisc" inputmode="numeric" value="${esc(cart.disc)}"></label>
-        <div class="chips"><button data-disc="rp" aria-pressed="${cart.discType === 'rp'}">Rp</button><button data-disc="pct" aria-pressed="${cart.discType === 'pct'}">%</button></div>
-        <div class="muted" id="discInfo"></div>
-        ${cart.pay === 'tunai' ? `
-          <label>Uang diterima<input id="cCash" inputmode="numeric" value="${esc(cart.cash)}"></label>
-          <div class="chips">${[0, 50000, 100000, 200000].map(n => `<button data-cash="${n}">${n ? rp(n) : 'Uang pas'}</button>`).join('')}</div>
-          <b id="change"></b>` : ''}
-      </div>
-      <button class="primary pay" id="pay">Bayar ${rp(cartTotal())}</button>` : ''}`;
+    <div class="barbers">${barbers.map(b => `<button data-barber="${b.id}" aria-pressed="${cart.barber === b.id}">
+      <i>${esc(initials(b.name))}</i><span>${esc(b.name)}</span></button>`).join('') || empty('Belum ada barber. Tambahkan di menu Atur.')}</div>
+    ${products.length ? segmented('kind', { service: 'Layanan', product: 'Produk' }, kind) : ''}
+    <ul class="list">${list.map(row).join('') || empty('Belum ada layanan.')}</ul>`;
 
-  view.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
-    const [kind, id] = b.dataset.add.split(':');
-    const x = db[kind === 'service' ? 'services' : 'products'].find(v => v.id === id);
-    const line = cart.items[id] ||= { kind, id, name: x.name, price: x.price, qty: 0 };
+  dock(cartCount() ? `<button class="checkout" id="next"><span>${cartCount()} item</span><b>${rp(cartTotal())}</b><em>Lanjut</em></button>` : '');
+
+  view.querySelectorAll('[data-barber]').forEach(b => (b.onclick = () => { cart.barber = b.dataset.barber; kasir(); }));
+  view.querySelectorAll('[data-kind]').forEach(b => (b.onclick = () => { kind = b.dataset.kind; kasir(); }));
+  view.querySelectorAll('[data-add]').forEach(b => (b.onclick = () => {
+    const x = list.find(v => v.id === b.dataset.add);
+    const line = cart.items[x.id] || { kind, id: x.id, name: x.name, price: x.price, qty: 0 };
     if (kind === 'product' && line.qty >= x.stock) return toast('Stok tidak cukup');
     line.qty++;
+    cart.items[x.id] = line;
     kasir();
-  });
-  view.querySelectorAll('[data-less]').forEach(b => b.onclick = () => {
+  }));
+  view.querySelectorAll('[data-less]').forEach(b => (b.onclick = () => {
     const line = cart.items[b.dataset.less];
     if (--line.qty < 1) delete cart.items[line.id];
     kasir();
-  });
-  view.querySelectorAll('[data-barber]').forEach(b => b.onclick = () => { cart.barber = b.dataset.barber; kasir(); });
-  view.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => { cart.pay = b.dataset.pay; kasir(); });
+  }));
+  if ($('#next')) $('#next').onclick = () => {
+    if (needsBarber()) return toast('Pilih barber dulu');
+    step = 'bayar';
+    scrollTo(0, 0);
+    bayar();
+  };
+}
+
+function quickCash(total) {
+  const up = [10000, 50000, 100000].map(n => Math.ceil(total / n) * n);
+  return [...new Set([total, ...up])].filter(n => n > 0);
+}
+
+function bayar() {
+  nav.hidden = true;
+  header('Pembayaran', () => { step = 'pilih'; kasir(); });
+  const barber = db.barbers.find(b => b.id === cart.barber);
+
+  view.innerHTML = `
+    <div class="total"><small>Total bayar</small><strong id="total"></strong><span id="discInfo"></span></div>
+    <div class="panel">
+      ${barber ? `<div class="line muted"><span>Barber</span><span>${esc(barber.name)}</span></div>` : ''}
+      ${cartLines().map(l => `<div class="line"><span>${esc(l.name)}${l.qty > 1 ? ' × ' + l.qty : ''}</span><span>${rp(l.price * l.qty)}</span></div>`).join('')}
+    </div>
+    <div class="extras">
+      ${cart.showDisc ? '' : '<button id="openDisc">+ Diskon</button>'}
+      ${cart.showCust ? '' : `<button id="openCust">${cart.name ? esc(cart.name) : '+ Pelanggan'}</button>`}
+    </div>
+    ${cart.showDisc ? `<div class="panel stack">
+      <label>Diskon<input id="cDisc" inputmode="numeric" value="${esc(cart.disc)}"></label>
+      ${segmented('disc', { rp: 'Rupiah', pct: 'Persen' }, cart.discType)}</div>` : ''}
+    ${cart.showCust ? `<div class="panel stack">
+      <label>Nama pelanggan<input id="cName" value="${esc(cart.name)}"></label>
+      <label>Nomor WhatsApp<input id="cPhone" inputmode="tel" placeholder="08…" value="${esc(cart.phone)}"></label></div>` : ''}
+    ${segmented('pay', PAY, cart.pay)}
+    ${cart.pay === 'tunai' ? `
+      <label class="money"><span>Uang diterima</span><input id="cCash" inputmode="numeric" placeholder="Uang pas" value="${esc(cart.cash)}"></label>
+      <div class="quick" id="quick"></div>
+      <div class="change" id="change"></div>` : ''}`;
+
+  dock('<p class="error" id="error" role="alert"></p><button class="primary big" id="pay"></button>');
+
+  // Hanya angka yang diperbarui, supaya keyboard HP tidak tertutup saat mengetik.
+  const refresh = () => {
+    const d = discountAmount(), total = cartTotal();
+    $('#total').textContent = rp(total);
+    $('#discInfo').textContent = d ? `Hemat ${rp(d)} dari ${rp(cartSubtotal())}` : '';
+    $('#pay').textContent = 'Bayar ' + rp(total);
+    $('#error').textContent = '';
+    if (cart.pay !== 'tunai') return;
+    $('#quick').innerHTML = quickCash(total).map(n => `<button data-cash="${n}" aria-pressed="${digits(cart.cash) === n}">${n === total ? 'Uang pas' : rp(n)}</button>`).join('');
+    $('#quick').querySelectorAll('button').forEach(b => (b.onclick = () => {
+      cart.cash = grouped(b.dataset.cash);
+      $('#cCash').value = cart.cash;
+      refresh();
+    }));
+    const diff = digits(cart.cash) - total;
+    $('#change').className = 'change' + (cart.cash && diff < 0 ? ' short' : '');
+    $('#change').innerHTML = cart.cash ? `<span>${diff < 0 ? 'Kurang' : 'Kembalian'}</span><b>${rp(Math.abs(diff))}</b>` : '';
+  };
+
+  if ($('#openDisc')) $('#openDisc').onclick = () => { cart.showDisc = true; bayar(); $('#cDisc').focus(); };
+  if ($('#openCust')) $('#openCust').onclick = () => { cart.showCust = true; bayar(); $('#cName').focus(); };
+  view.querySelectorAll('[data-disc]').forEach(b => (b.onclick = () => { cart.discType = b.dataset.disc; cart.disc = ''; bayar(); }));
+  view.querySelectorAll('[data-pay]').forEach(b => (b.onclick = () => { cart.pay = b.dataset.pay; bayar(); }));
+  bindMoney($('#cDisc'), v => { cart.disc = v; refresh(); });
+  bindMoney($('#cCash'), v => { cart.cash = v; refresh(); });
   if ($('#cName')) $('#cName').oninput = e => (cart.name = e.target.value);
   if ($('#cPhone')) $('#cPhone').oninput = e => (cart.phone = e.target.value);
-  view.querySelectorAll('[data-disc]').forEach(b => b.onclick = () => { cart.discType = b.dataset.disc; kasir(); });
-  view.querySelectorAll('[data-cash]').forEach(b => b.onclick = () => {
-    cart.cash = String(Number(b.dataset.cash) || cartTotal());
-    $('#cCash').value = cart.cash;
-    refreshTotals();
-  });
-  if ($('#cDisc')) $('#cDisc').oninput = e => { cart.disc = e.target.value; refreshTotals(); };
-  if ($('#cCash')) $('#cCash').oninput = e => { cart.cash = e.target.value; refreshTotals(); };
-  if ($('#pay')) {
-    refreshTotals();
-    $('#pay').onclick = e => run(e.currentTarget, pay);
-  }
+  $('#pay').onclick = async e => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try { await pay(); }
+    catch (err) {
+      if (!api.loggedIn()) return showLogin();
+      if ($('#error')) $('#error').textContent = err.message; else toast(err.message);
+    } finally { btn.disabled = false; }
+  };
+  refresh();
 }
 
 async function pay() {
-  if (!cart.barber && cartLines().some(l => l.kind === 'service')) throw new Error('Pilih barber dulu');
   const cash = cart.pay === 'tunai' && cart.cash ? digits(cart.cash) : null;
-  if (cash !== null && cash < cartTotal()) throw new Error('Uang diterima kurang');
+  if (cash !== null && cash < cartTotal()) throw new Error('Uang diterima kurang ' + rp(cartTotal() - cash));
   const id = cart.id;
   await api.rpc('create_sale', {
     p_id: id, p_barber_id: cart.barber || null, p_customer_name: cart.name.trim(),
@@ -196,9 +277,10 @@ async function pay() {
     p_discount: discountAmount(), p_cash_received: cash,
   });
   cart = emptyCart();
+  step = 'pilih';
   await loadMaster();
   kasir();
-  await showReceipt(id);
+  await showReceipt(id, true);
 }
 
 /* ---------- Struk ---------- */
@@ -208,7 +290,7 @@ function waNumber(phone) {
   return d.startsWith('0') ? '62' + d.slice(1) : d.startsWith('8') ? '62' + d : d;
 }
 
-async function showReceipt(id) {
+async function showReceipt(id, fresh = false) {
   const [[sale], items] = await Promise.all([
     api.list('sales', 'id=eq.' + id), api.list('sale_items', `sale_id=eq.${id}&order=id`),
   ]);
@@ -229,14 +311,16 @@ async function showReceipt(id) {
     s.footer,
   ].filter(x => typeof x === 'string').join('\n').replace(/\n{3,}/g, '\n\n');
 
+  const change = sale.cash_received === null ? 0 : sale.cash_received - sale.total;
   openSheet(`
-    <h2>${sale.voided_at ? 'Transaksi batal' : 'Struk'}</h2>
+    <h2>${sale.voided_at ? 'Transaksi dibatalkan' : fresh ? 'Pembayaran berhasil' : 'Struk'}</h2>
+    ${fresh && change > 0 ? `<div class="change"><span>Kembalian</span><b>${rp(change)}</b></div>` : ''}
     <pre>${esc(text.replace(/\*/g, ''))}</pre>
     ${sale.voided_at ? '' : `
       <label>Nomor WhatsApp<input id="waPhone" inputmode="tel" value="${esc(sale.customer_phone)}" placeholder="Kosongkan untuk pilih kontak"></label>
-      <button class="primary" id="wa">Kirim via WhatsApp</button>
-      <button class="danger" id="void">Batalkan transaksi</button>`}
-    <button data-close>Tutup</button>`);
+      <button class="primary" id="wa">Kirim struk ke WhatsApp</button>`}
+    <button data-close>${fresh ? 'Transaksi baru' : 'Tutup'}</button>
+    ${sale.voided_at ? '' : '<button class="link danger" id="void">Batalkan transaksi</button>'}`);
   if (sale.voided_at) return;
   $('#wa').onclick = () => window.open(`https://wa.me/${waNumber($('#waPhone').value)}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   $('#void').onclick = e => {
@@ -252,7 +336,7 @@ async function showReceipt(id) {
 }
 
 function openSheet(html) {
-  sheet.innerHTML = `<div class="stack">${html}</div>`;
+  sheet.innerHTML = `<div class="stack" tabindex="-1" autofocus>${html}</div>`;
   sheet.querySelectorAll('[data-close]').forEach(b => (b.onclick = () => sheet.close()));
   if (!sheet.open) sheet.showModal();
 }
@@ -269,22 +353,21 @@ async function antrian(seq) {
   const later = rows.filter(q => when(q) > today);
   const nameOf = (list, id) => list.find(x => x.id === id)?.name;
   const card = q => `
-    <div class="card stack">
-      <div class="row"><b>${esc(q.customer_name)}</b><span class="end badge ${q.status}">${q.status === 'serving' ? 'Dikerjakan' : q.scheduled_at ? 'Booking' : 'Menunggu'}</span></div>
-      <div class="muted">${q.scheduled_at ? dateTime(q.scheduled_at) : 'Datang ' + time(q.created_at)}
-        ${[nameOf(db.services, q.service_id), nameOf(db.barbers, q.barber_id)].filter(Boolean).map(esc).map(x => ' · ' + x).join('')}</div>
-      <div class="chips">
+    <li class="panel queue ${q.status}">
+      <div class="line"><b>${esc(q.customer_name)}</b><span class="muted">${q.scheduled_at ? (when(q) <= today ? time(q.scheduled_at) : dateTime(q.scheduled_at)) : time(q.created_at)}</span></div>
+      <div class="muted">${[q.status === 'serving' ? 'Sedang dikerjakan' : q.scheduled_at ? 'Booking' : 'Menunggu', nameOf(db.services, q.service_id), nameOf(db.barbers, q.barber_id)].filter(Boolean).map(esc).join(', ')}</div>
+      <div class="actions">
+        <button class="link danger" data-cancel="${q.id}">Hapus</button>
         ${q.status === 'waiting' ? `<button data-serve="${q.id}">Mulai</button>` : ''}
-        <button data-bill="${q.id}">Bayar</button>
-        <button class="danger" data-cancel="${q.id}">Batal</button>
+        <button class="${q.status === 'serving' ? 'primary' : ''}" data-bill="${q.id}">Bayar</button>
       </div>
-    </div>`;
+    </li>`;
 
   view.innerHTML = `
-    <button class="primary" id="add">+ Tambah antrian / booking</button>
-    <h3>Hari ini (${now.length})</h3>${now.map(card).join('') || '<p class="muted">Belum ada antrian.</p>'}
-    ${later.length ? `<h3>Booking mendatang</h3>${later.map(card).join('')}` : ''}
-    <button id="reload">Muat ulang</button>`;
+    <div class="line head"><h2>Hari ini, ${now.length} orang</h2><button class="link" id="reload">Muat ulang</button></div>
+    <ul class="list">${now.map(card).join('') || empty('Belum ada antrian.')}</ul>
+    ${later.length ? `<h2>Booking mendatang</h2><ul class="list">${later.map(card).join('')}</ul>` : ''}`;
+  dock('<button class="primary big" id="add">Tambah antrian</button>');
 
   $('#add').onclick = queueForm;
   $('#reload').onclick = () => go('antrian');
@@ -353,19 +436,25 @@ async function laporan(seq) {
   }, {});
   const filters = { hari: 'Hari ini', kemarin: 'Kemarin', bulan: 'Bulan ini', lalu: 'Bulan lalu' };
 
+  const rows = (obj, label, value, note) => Object.entries(obj).map(([k, v]) =>
+    `<div class="line"><span>${esc(label(k))}${note ? `<small>${note(v)}</small>` : ''}</span><b>${rp(v[value])}</b></div>`).join('') || empty('Belum ada data.');
+
   view.innerHTML = `
-    <div class="chips">${Object.entries(filters).map(([k, v]) => `<button data-range="${k}" aria-pressed="${range === k}">${v}</button>`).join('')}</div>
-    <p class="muted">${ymd(from)} s.d. ${ymd(new Date(to - 1))}</p>
-    <div class="card"><small>Omzet</small><div class="big">${rp(sum(ok, 'total'))}</div>
-      <div class="muted">${ok.length} transaksi · komisi ${rp(sum(ok, 'commission'))} · setelah komisi ${rp(sum(ok, 'total') - sum(ok, 'commission'))}</div></div>
-    <h3>Komisi barber</h3>
-    <div class="card stack">${Object.entries(group('barber_name')).map(([n, v]) => `<div class="row"><span>${esc(n)}<br><small class="muted">${v.n} transaksi · ${rp(v.total)}</small></span><b class="end">${rp(v.commission)}</b></div>`).join('') || '<span class="muted">Belum ada data.</span>'}</div>
-    <h3>Cara bayar</h3>
-    <div class="card stack">${Object.entries(group('payment_method')).map(([n, v]) => `<div class="row"><span>${PAY[n]}</span><b class="end">${rp(v.total)}</b></div>`).join('') || '<span class="muted">Belum ada data.</span>'}</div>
-    <h3>Transaksi</h3>
-    ${sales.map(s => `<button class="card row sale${s.voided_at ? ' void' : ''}" data-sale="${s.id}">
-      <span>${esc(s.customer_name || s.barber_name || 'Penjualan produk')}<br><small class="muted">${dateTime(s.created_at)}${s.voided_at ? ' · batal' : ''}</small></span>
-      <b class="end">${rp(s.total)}</b></button>`).join('') || '<p class="muted">Belum ada transaksi.</p>'}`;
+    ${segmented('range', filters, range)}
+    <div class="total"><small>Omzet${range === 'bulan' || range === 'lalu' ? ` ${from.toLocaleDateString('id-ID', { month: 'long' })}` : ''}</small>
+      <strong>${rp(sum(ok, 'total'))}</strong><span>${ok.length} transaksi</span></div>
+    <div class="panel">
+      <div class="line"><span>Komisi barber</span><b>${rp(sum(ok, 'commission'))}</b></div>
+      <div class="line"><span>Sisa setelah komisi</span><b>${rp(sum(ok, 'total') - sum(ok, 'commission'))}</b></div>
+    </div>
+    <h2>Per barber</h2>
+    <div class="panel">${rows(group('barber_name'), k => k, 'commission', v => `${v.n} transaksi, omzet ${rp(v.total)}`)}</div>
+    <h2>Cara bayar</h2>
+    <div class="panel">${rows(group('payment_method'), k => PAY[k], 'total')}</div>
+    <h2>Transaksi</h2>
+    <div class="panel">${sales.map(s => `<button class="line sale${s.voided_at ? ' void' : ''}" data-sale="${s.id}">
+      <span>${esc(s.customer_name || s.barber_name || 'Penjualan produk')}<small>${range === 'hari' || range === 'kemarin' ? time(s.created_at) : dateTime(s.created_at)}${s.voided_at ? ', batal' : ''}</small></span>
+      <b>${rp(s.total)}</b></button>`).join('') || empty('Belum ada transaksi.')}</div>`;
 
   view.querySelectorAll('[data-range]').forEach(b => (b.onclick = () => { range = b.dataset.range; go('laporan'); }));
   view.querySelectorAll('[data-sale]').forEach(b => (b.onclick = () => run(b, () => showReceipt(b.dataset.sale))));
@@ -373,38 +462,57 @@ async function laporan(seq) {
 
 /* ---------- Atur: barber, layanan, produk & stok, toko ---------- */
 const FORMS = {
-  barbers: { title: 'Barber', fields: [['name', 'Nama'], ['commission_pct', 'Komisi layanan (%)', 'number', 40]], info: x => `Komisi ${Number(x.commission_pct)}%` },
-  services: { title: 'Layanan', fields: [['name', 'Nama layanan'], ['price', 'Harga (Rp)', 'number']], info: x => rp(x.price) },
-  products: { title: 'Produk & stok', fields: [['name', 'Nama produk'], ['price', 'Harga (Rp)', 'number'], ['stock', 'Stok', 'number', 0]], info: x => `${rp(x.price)} · stok ${x.stock}` },
+  barbers: { title: 'Barber', fields: [['name', 'Nama'], ['commission_pct', 'Komisi layanan (%)', 'pct', 40]], info: x => `Komisi ${Number(x.commission_pct)}%` },
+  services: { title: 'Layanan', fields: [['name', 'Nama layanan'], ['price', 'Harga (Rp)', 'money']], info: x => rp(x.price) },
+  products: { title: 'Produk dan stok', fields: [['name', 'Nama produk'], ['price', 'Harga (Rp)', 'money'], ['stock', 'Stok', 'money', 0]], info: x => `${rp(x.price)}, stok ${x.stock}` },
 };
 
 function atur() {
-  $('#title').textContent = 'Atur';
-  view.innerHTML = Object.entries(FORMS).map(([table, f]) => `
-    <h3>${f.title}</h3>
-    ${db[table].map(x => `<button class="card row${x.active ? '' : ' void'}" data-edit="${table}:${x.id}">
-      <span>${esc(x.name)}${x.active ? '' : ' (nonaktif)'}</span>
-      <span class="end ${table === 'products' && x.stock <= 3 ? 'warn' : 'muted'}">${f.info(x)}</span></button>`).join('')}
-    <button data-edit="${table}:">+ Tambah</button>`).join('') + `
-    <h3>Toko (tampil di struk)</h3>
-    <form id="shop" class="card stack">
+  dock('');
+  const open = next => { section = next; scrollTo(0, 0); atur(); };
+  const menu = (key, title, note) => `<button class="line" data-open="${key}"><span>${title}<small>${note}</small></span><i>›</i></button>`;
+
+  if (!section) {
+    header('Atur');
+    view.innerHTML = `
+      <div class="panel">
+        ${menu('barbers', 'Barber', `${db.barbers.filter(x => x.active).length} aktif`)}
+        ${menu('services', 'Layanan', `${db.services.filter(x => x.active).length} aktif`)}
+        ${menu('products', 'Produk dan stok', `${db.products.filter(x => x.active).length} aktif`)}
+        ${menu('shop', 'Info toko', 'Tampil di struk')}
+      </div>
+      <button class="link danger" id="logout">Keluar</button>`;
+    view.querySelectorAll('[data-open]').forEach(b => (b.onclick = () => open(b.dataset.open)));
+    $('#logout').onclick = () => confirm('Keluar dari akun kasir?') && (api.logout(), (cart = emptyCart()), showLogin());
+    return;
+  }
+
+  if (section === 'shop') {
+    header('Info toko', () => open(null));
+    view.innerHTML = `<form id="shop" class="panel stack">
       <label>Nama<input name="name" value="${esc(db.shop.name)}" required></label>
       <label>Alamat<input name="address" value="${esc(db.shop.address)}"></label>
       <label>Pesan penutup<input name="footer" value="${esc(db.shop.footer)}"></label>
-      <button class="primary">Simpan</button>
-    </form>
-    <button class="danger" id="logout">Keluar</button>`;
+      <button class="primary">Simpan</button></form>`;
+    $('#shop').onsubmit = e => {
+      e.preventDefault();
+      run(e.target.querySelector('button'), async () => {
+        await api.update('shop', 1, Object.fromEntries(new FormData(e.target)));
+        await loadMaster();
+        toast('Tersimpan');
+      });
+    };
+    return;
+  }
 
-  view.querySelectorAll('[data-edit]').forEach(b => (b.onclick = () => editForm(...b.dataset.edit.split(':'))));
-  $('#shop').onsubmit = e => {
-    e.preventDefault();
-    run(e.target.querySelector('button'), async () => {
-      await api.update('shop', 1, Object.fromEntries(new FormData(e.target)));
-      await loadMaster();
-      toast('Tersimpan');
-    });
-  };
-  $('#logout').onclick = () => { api.logout(); cart = emptyCart(); showLogin(); };
+  const table = section, f = FORMS[table];
+  header(f.title, () => open(null));
+  view.innerHTML = db[table].length ? `<div class="panel">${db[table].map(x => `<button class="line${x.active ? '' : ' void'}" data-edit="${x.id}">
+    <span>${esc(x.name)}<small class="${table === 'products' && x.stock <= 3 ? 'warn' : ''}">${f.info(x)}${x.active ? '' : ', nonaktif'}</small></span><i>›</i></button>`).join('')}</div>`
+    : empty('Belum ada data.');
+  dock(`<button class="primary big" id="new">Tambah ${f.title.split(' ')[0].toLowerCase()}</button>`);
+  view.querySelectorAll('[data-edit]').forEach(b => (b.onclick = () => editForm(table, b.dataset.edit)));
+  $('#new').onclick = () => editForm(table);
 }
 
 function editForm(table, id) {
@@ -413,18 +521,23 @@ function editForm(table, id) {
   openSheet(`
     <form id="ef" class="stack">
       <h2>${item ? 'Ubah' : 'Tambah'} ${f.title.toLowerCase()}</h2>
-      ${f.fields.map(([key, label, type = 'text', def = '']) => `<label>${label}<input name="${key}" type="${type}" ${type === 'number' ? `min="0" step="${key === 'commission_pct' ? '0.01' : '1'}" inputmode="decimal"` : ''} ${key === 'commission_pct' ? 'max="100"' : ''} value="${esc(item ? item[key] : def)}" required></label>`).join('')}
+      ${f.fields.map(([key, label, type, def = '']) => {
+        const value = item ? item[key] : def;
+        const attrs = type === 'pct' ? 'type="number" min="0" max="100" step="0.01" inputmode="decimal"' : type === 'money' ? 'inputmode="numeric" data-money' : '';
+        return `<label>${label}<input name="${key}" ${attrs} value="${esc(type === 'money' ? grouped(value) : value)}" required></label>`;
+      }).join('')}
       <label class="check"><input type="checkbox" name="active" ${!item || item.active ? 'checked' : ''}> Aktif</label>
       <button class="primary">Simpan</button>
       <button type="button" data-close>Tutup</button>
     </form>`);
+  sheet.querySelectorAll('[data-money]').forEach(el => bindMoney(el));
   $('#ef').onsubmit = e => {
     e.preventDefault();
     const form = e.target;
     const row = { active: form.elements.active.checked };
     for (const [key, , type] of f.fields) {
       const v = form.elements[key].value.trim();
-      row[key] = type === 'number' ? Number(v) : v;
+      row[key] = type === 'money' ? digits(v) : type === 'pct' ? Number(v) : v;
     }
     run(form.querySelector('.primary'), async () => {
       await (item ? api.update(table, id, row) : api.insert(table, row));

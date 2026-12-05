@@ -3,20 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#17332c">
+  <meta name="theme-color" content="#ffffff">
   <title>Nook POS</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header><h1 id="title">Nook</h1></header>
+  <header><button id="back" aria-label="Kembali" hidden>‹</button><h1 id="title">Nook</h1></header>
   <main id="view"></main>
+  <div id="dock" hidden></div>
   <nav id="nav" hidden>
-    <button data-tab="kasir">Kasir</button>
-    <button data-tab="antrian">Antrian</button>
-    <button data-tab="laporan">Laporan</button>
-    <button data-tab="atur">Atur</button>
+    <button data-tab="kasir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v11H4zM7 9V4h10v5M8 13h3M8 16h8"/></svg>Kasir</button>
+    <button data-tab="antrian"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>Antrian</button>
+    <button data-tab="laporan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>Laporan</button>
+    <button data-tab="atur"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></svg>Atur</button>
   </nav>
   <dialog id="sheet"></dialog>
   <div id="toast" role="status" hidden></div>
