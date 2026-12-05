@@ -1,0 +1,3 @@
+{ "name": "Nook POS", "short_name": "Nook", "start_url": "/", "display": "standalone",
+  "background_color": "#f3f1ec", "theme_color": "#17332c",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
