@@ -14,8 +14,17 @@ insert into public.app_users (user_id) select id from auth.users where email = '
 
 Akun yang tidak terdaftar di `app_users` tidak bisa membaca data apa pun.
 
-## File
-- `app.js` tampilan dan alur, `api.js` koneksi Supabase, `config.js` URL + publishable key
-- `supabase/schema.sql` struktur awal database, lalu `supabase/002_diskon_kembalian.sql` (keduanya sudah diterapkan)
+## Struktur (MVC)
+```
+js/
+  main.js        titik masuk dan navigasi
+  config.js      URL + publishable key Supabase
+  models/        data dan hitungan, tidak menyentuh tampilan
+  views/         HTML dan event, tidak memanggil database
+  controllers/   menghubungkan model dan view
+```
+Menambah fitur baru: buat `models/x.js`, `views/x.js`, `controllers/x.js`, lalu daftarkan di `main.js`.
+
+Database: `supabase/schema.sql`, lalu `supabase/002_diskon_kembalian.sql` (keduanya sudah diterapkan).
 
 Komisi dihitung dari layanan saja, tidak dari penjualan produk. Perlu internet.
