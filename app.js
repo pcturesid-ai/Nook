@@ -16,7 +16,7 @@ let range = 'hari';
 let renderSeq = 0;
 
 function emptyCart() {
-  return { id: crypto.randomUUID(), items: {}, barber: '', name: '', phone: '', pay: 'tunai', queueId: null };
+  return { id: crypto.randomUUID(), items: {}, barber: '', name: '', phone: '', pay: 'tunai', queueId: null, disc: '', discType: 'rp', cash: '' };
 }
 
 function toast(msg) {
@@ -86,8 +86,27 @@ async function go(next) {
 }
 
 /* ---------- Kasir ---------- */
+const digits = s => Number(String(s).replace(/\D/g, '')) || 0;
+function discountAmount() {
+  const sub = cartSubtotal();
+  const v = digits(cart.disc);
+  return Math.min(sub, cart.discType === 'pct' ? Math.round(sub * Math.min(v, 100) / 100) : v);
+}
+function changeText() {
+  if (!cart.cash) return 'Kosongkan jika uang pas.';
+  const diff = digits(cart.cash) - cartTotal();
+  return diff < 0 ? 'Kurang ' + rp(-diff) : 'Kembalian ' + rp(diff);
+}
+// Memperbarui angka tanpa menggambar ulang, supaya keyboard HP tidak tertutup.
+function refreshTotals() {
+  const d = discountAmount();
+  $('#discInfo').textContent = d ? `Subtotal ${rp(cartSubtotal())} − diskon ${rp(d)}` : '';
+  if ($('#change')) $('#change').textContent = changeText();
+  $('#pay').textContent = 'Bayar ' + rp(cartTotal());
+}
 const cartLines = () => Object.values(cart.items);
-const cartTotal = () => cartLines().reduce((s, l) => s + l.price * l.qty, 0);
+const cartSubtotal = () => cartLines().reduce((s, l) => s + l.price * l.qty, 0);
+const cartTotal = () => cartSubtotal() - discountAmount();
 
 function kasir() {
   $('#title').textContent = db.shop.name;
@@ -124,6 +143,13 @@ function kasir() {
         <label>Nama pelanggan (opsional)<input id="cName" value="${esc(cart.name)}"></label>
         <label>Nomor WhatsApp (opsional)<input id="cPhone" inputmode="tel" placeholder="08…" value="${esc(cart.phone)}"></label>
         <div class="chips">${Object.entries(PAY).map(([k, v]) => `<button data-pay="${k}" aria-pressed="${cart.pay === k}">${v}</button>`).join('')}</div>
+        <label>Diskon (opsional)<input id="cDisc" inputmode="numeric" value="${esc(cart.disc)}"></label>
+        <div class="chips"><button data-disc="rp" aria-pressed="${cart.discType === 'rp'}">Rp</button><button data-disc="pct" aria-pressed="${cart.discType === 'pct'}">%</button></div>
+        <div class="muted" id="discInfo"></div>
+        ${cart.pay === 'tunai' ? `
+          <label>Uang diterima<input id="cCash" inputmode="numeric" value="${esc(cart.cash)}"></label>
+          <div class="chips">${[0, 50000, 100000, 200000].map(n => `<button data-cash="${n}">${n ? rp(n) : 'Uang pas'}</button>`).join('')}</div>
+          <b id="change"></b>` : ''}
       </div>
       <button class="primary pay" id="pay">Bayar ${rp(cartTotal())}</button>` : ''}`;
 
@@ -144,16 +170,30 @@ function kasir() {
   view.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => { cart.pay = b.dataset.pay; kasir(); });
   if ($('#cName')) $('#cName').oninput = e => (cart.name = e.target.value);
   if ($('#cPhone')) $('#cPhone').oninput = e => (cart.phone = e.target.value);
-  if ($('#pay')) $('#pay').onclick = e => run(e.currentTarget, pay);
+  view.querySelectorAll('[data-disc]').forEach(b => b.onclick = () => { cart.discType = b.dataset.disc; kasir(); });
+  view.querySelectorAll('[data-cash]').forEach(b => b.onclick = () => {
+    cart.cash = String(Number(b.dataset.cash) || cartTotal());
+    $('#cCash').value = cart.cash;
+    refreshTotals();
+  });
+  if ($('#cDisc')) $('#cDisc').oninput = e => { cart.disc = e.target.value; refreshTotals(); };
+  if ($('#cCash')) $('#cCash').oninput = e => { cart.cash = e.target.value; refreshTotals(); };
+  if ($('#pay')) {
+    refreshTotals();
+    $('#pay').onclick = e => run(e.currentTarget, pay);
+  }
 }
 
 async function pay() {
   if (!cart.barber && cartLines().some(l => l.kind === 'service')) throw new Error('Pilih barber dulu');
+  const cash = cart.pay === 'tunai' && cart.cash ? digits(cart.cash) : null;
+  if (cash !== null && cash < cartTotal()) throw new Error('Uang diterima kurang');
   const id = cart.id;
   await api.rpc('create_sale', {
     p_id: id, p_barber_id: cart.barber || null, p_customer_name: cart.name.trim(),
     p_customer_phone: cart.phone.trim(), p_payment_method: cart.pay,
     p_items: cartLines().map(({ kind, id, qty }) => ({ kind, id, qty })), p_queue_id: cart.queueId,
+    p_discount: discountAmount(), p_cash_received: cash,
   });
   cart = emptyCart();
   await loadMaster();
@@ -180,7 +220,11 @@ async function showReceipt(id) {
     '',
     ...items.map(i => `${i.name} × ${i.qty} = ${rp(i.price * i.qty)}`),
     '',
+    sale.discount > 0 && `Subtotal: ${rp(sale.total + sale.discount)}`,
+    sale.discount > 0 && `Diskon: −${rp(sale.discount)}`,
     `*Total: ${rp(sale.total)}* (${PAY[sale.payment_method]})`,
+    sale.cash_received !== null && `Diterima: ${rp(sale.cash_received)}`,
+    sale.cash_received !== null && `Kembalian: ${rp(sale.cash_received - sale.total)}`,
     sale.voided_at && 'TRANSAKSI DIBATALKAN',
     s.footer,
   ].filter(x => typeof x === 'string').join('\n').replace(/\n{3,}/g, '\n\n');

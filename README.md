@@ -16,6 +16,6 @@ Akun yang tidak terdaftar di `app_users` tidak bisa membaca data apa pun.
 
 ## File
 - `app.js` tampilan dan alur, `api.js` koneksi Supabase, `config.js` URL + publishable key
-- `supabase/schema.sql` struktur database (sudah diterapkan)
+- `supabase/schema.sql` struktur awal database, lalu `supabase/002_diskon_kembalian.sql` (keduanya sudah diterapkan)
 
 Komisi dihitung dari layanan saja, tidak dari penjualan produk. Perlu internet.
