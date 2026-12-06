@@ -1,8 +1,9 @@
 import { $, view, esc, empty, dock, on, openSheet, bindMoney, formData, onSubmit } from './ui.js';
-import { rp, digits, time } from '../models/format.js';
+import { rp, digits, grouped, time } from '../models/format.js';
 import { CATEGORIES } from '../models/kas.js';
 
 export function renderKas({ date, summary, expenses, closing, opening, spent, canVoid }, h) {
+  const fix = canVoid ? (closing ? '<button class="link" id="reopen">Buka kembali kasir</button>' : opening !== null ? '<button class="link" id="fixOpen">Ubah modal awal</button>' : '') : '';
   const dateLabel = new Date(date + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
   view.innerHTML = `
     <div class="line head"><h2>${dateLabel}</h2></div>
@@ -14,12 +15,15 @@ export function renderKas({ date, summary, expenses, closing, opening, spent, ca
     ${closing ? `<div class="panel">
       <div class="line"><span>Kasir sudah ditutup</span><b>${closing.difference === 0 ? 'Pas' : (closing.difference > 0 ? 'Lebih ' : 'Kurang ') + rp(Math.abs(closing.difference))}</b></div>
       <div class="line muted"><span>Seharusnya ${rp(closing.expected)}</span><span>Dihitung ${rp(closing.counted)}</span></div></div>` : ''}
+    ${fix}
     <h2>Pengeluaran hari ini, ${rp(spent)}</h2>
     <div class="panel">${expenses.map(e => `<div class="line${e.voided_at ? ' void' : ''}">
       <span>${esc(CATEGORIES[e.category])}<small>${time(e.created_at)}${e.note ? ', ' + esc(e.note) : ''}${e.from_drawer ? '' : ', bukan dari laci'}${e.voided_at ? ', dibatalkan' : ''}</small></span>
       <span><b>${rp(e.amount)}</b>${e.voided_at || !canVoid ? '' : `<br><button class="link danger" data-void="${e.id}">Batalkan</button>`}</span></div>`).join('') || empty('Belum ada pengeluaran.')}</div>`;
   dock(`<div class="actions two"><button class="big" id="addExp">Catat pengeluaran</button>${closing ? '' : opening === null ? '<button class="primary big" id="open">Buka kasir</button>' : '<button class="primary big" id="close">Tutup kasir</button>'}</div>`);
   if ($('#open')) $('#open').onclick = h.open;
+  if ($('#reopen')) $('#reopen').onclick = h.reopen;
+  if ($('#fixOpen')) $('#fixOpen').onclick = h.fixOpen;
   $('#addExp').onclick = h.add;
   if ($('#close')) $('#close').onclick = h.close;
   on(view, 'void', h.void);
@@ -43,12 +47,12 @@ export function renderExpenseForm(onSave) {
   });
 }
 
-export function renderOpenForm(onSave) {
+export function renderOpenForm(onSave, current = null) {
   openSheet(`
     <form id="of" class="stack">
-      <h2>Buka kasir</h2>
-      <label>Uang di laci sekarang (Rp)<input name="amount" inputmode="numeric" data-money value="0" required></label>
-      <button class="primary">Buka kasir</button>
+      <h2>${current === null ? 'Buka kasir' : 'Ubah modal awal'}</h2>
+      <label>${current === null ? 'Uang di laci sekarang (Rp)' : 'Modal awal yang benar (Rp)'}<input name="amount" inputmode="numeric" data-money value="${current === null ? 0 : grouped(current)}" required></label>
+      <button class="primary">${current === null ? 'Buka kasir' : 'Simpan'}</button>
       <button type="button" data-close>Batal</button>
     </form>`);
   bindMoney($('#of [data-money]'));

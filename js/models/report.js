@@ -12,6 +12,18 @@ function bounds(range) {
   return [from, to];
 }
 
+// CSV dengan pemisah titik koma dan BOM, supaya langsung rapi di Excel versi Indonesia.
+export function salesCsv(sales) {
+  const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const head = ['Tanggal', 'Jam', 'Pelanggan', 'Barber', 'Cara bayar', 'Subtotal', 'Diskon', 'Total', 'Komisi', 'Status'];
+  const rows = sales.map(s => {
+    const d = new Date(s.created_at);
+    return [d.toLocaleDateString('id-ID'), d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }), s.customer_name, s.barber_name,
+      s.payment_method, s.total + s.discount, s.discount, s.total, s.commission, s.voided_at ? 'Batal' : 'Selesai'];
+  });
+  return '\ufeff' + [head, ...rows].map(r => r.map(cell).join(';')).join('\r\n');
+}
+
 export async function getReport(range) {
   const [from, to] = bounds(range);
   const expenses = (await api.list('expenses', `created_at=gte.${from.toISOString()}&created_at=lt.${to.toISOString()}&voided_at=is.null`)).reduce((t, e) => t + e.amount, 0);

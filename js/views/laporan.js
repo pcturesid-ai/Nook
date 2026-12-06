@@ -22,7 +22,9 @@ export function renderLaporan(r, ranges, h) {
     <h2>Transaksi</h2>
     <div class="panel">${r.sales.map(s => `<button class="line sale${s.voided_at ? ' void' : ''}" data-sale="${s.id}">
       <span>${esc(s.customer_name || s.barber_name || 'Penjualan produk')}<small>${monthly ? dateTime(s.created_at) : time(s.created_at)}${s.voided_at ? ', batal' : ''}</small></span>
-      <b>${rp(s.total)}</b></button>`).join('') || empty('Belum ada transaksi.')}</div>`;
+      <b>${rp(s.total)}</b></button>`).join('') || empty('Belum ada transaksi.')}</div>
+    ${r.sales.length ? '<button class="link" id="csv">Unduh transaksi (Excel)</button>' : ''}`;
+  if (view.querySelector('#csv')) view.querySelector('#csv').onclick = h.csv;
 
   on(view, 'range', h.range);
   on(view, 'sale', h.open);

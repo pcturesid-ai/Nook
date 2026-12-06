@@ -26,6 +26,8 @@ export async function getDayStatus() {
 }
 
 export const openDay = (date, amount) => api.insert('cash_openings', { business_date: date, amount });
+export const setOpening = (date, amount) => api.rpc('set_opening', { p_date: date, p_amount: amount });
+export const reopenDay = date => api.rpc('reopen_day', { p_date: date });
 export const addExpense = e => api.insert('expenses', { ...e, note: e.note.trim() });
 export const voidExpense = id => api.update('expenses', id, { voided_at: new Date().toISOString() });
 export const closeDay = (date, opening, counted, note) =>

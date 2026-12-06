@@ -1,4 +1,4 @@
-import { getKas, openDay, addExpense, voidExpense, closeDay } from '../models/kas.js';
+import { getKas, openDay, setOpening, reopenDay, addExpense, voidExpense, closeDay } from '../models/kas.js';
 import { renderKas, renderOpenForm, renderExpenseForm, renderCloseForm } from '../views/kas.js';
 import { isOwner } from '../models/role.js';
 import { sheet, toast } from '../views/ui.js';
@@ -8,6 +8,14 @@ export async function kas(seq) {
   const data = await getKas();
   if (seq !== router.seq) return;
   renderKas({ ...data, canVoid: isOwner() }, {
+    reopen: (_, btn) => confirm('Buka kembali kasir hari ini? Catatan tutup kasir akan dihapus dan harus ditutup ulang.') &&
+      run(btn, async () => { await reopenDay(data.date); toast('Kasir dibuka kembali'); await router.go('kas'); }),
+    fixOpen: () => renderOpenForm((amount, btn) => run(btn, async () => {
+      await setOpening(data.date, amount);
+      sheet.close();
+      toast('Modal awal diubah');
+      await router.go('kas');
+    }), data.opening),
     open: () => renderOpenForm((amount, btn) => run(btn, async () => {
       await openDay(data.date, amount);
       sheet.close();

@@ -25,6 +25,6 @@ js/
 ```
 Menambah fitur baru: buat `models/x.js`, `views/x.js`, `controllers/x.js`, lalu daftarkan di `main.js`.
 
-Database: `supabase/schema.sql`, lalu `supabase/002_diskon_kembalian.sql` lalu `supabase/003_pengeluaran_tutup_kasir.sql`, `supabase/004_buka_kasir.sql`, `supabase/005_peran_owner_kasir.sql` (semuanya sudah diterapkan).
+Database: `supabase/schema.sql`, lalu `supabase/002_diskon_kembalian.sql` lalu `supabase/003_pengeluaran_tutup_kasir.sql`, `supabase/004_buka_kasir.sql`, `supabase/005_peran_owner_kasir.sql`, `006_kunci_transaksi.sql`, `007_koreksi_kasir_owner.sql` (semuanya sudah diterapkan).
 
 Komisi dihitung dari layanan saja, tidak dari penjualan produk. Perlu internet.

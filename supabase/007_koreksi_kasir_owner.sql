@@ -1,0 +1,2 @@
+-- Koreksi khusus owner: ubah modal awal (selama belum ditutup) dan buka kembali kasir yang sudah ditutup.
+-- Fungsi: public.set_opening(date, int), public.reopen_day(date). Sudah diterapkan di database.
