@@ -1,4 +1,4 @@
-import { view, esc, empty, segmented, on } from './ui.js';
+import { view, esc, empty, segmented, on, badge } from './ui.js';
 import { rp, time, dateTime, PAY } from '../models/format.js';
 
 export function renderLaporan(r, ranges, h) {
@@ -20,12 +20,21 @@ export function renderLaporan(r, ranges, h) {
     <h2>Cara bayar</h2>
     <div class="panel">${rows(r.byPayment, k => PAY[k], 'total')}</div>
     <h2>Transaksi</h2>
-    <div class="panel">${r.sales.map(s => `<button class="line sale${s.voided_at ? ' void' : ''}" data-sale="${s.id}">
-      <span>${esc(s.customer_name || s.barber_name || 'Penjualan produk')}<small>${monthly ? dateTime(s.created_at) : time(s.created_at)}${s.voided_at ? ', batal' : ''}</small></span>
-      <b>${rp(s.total)}</b></button>`).join('') || empty('Belum ada transaksi.')}</div>
+    <input id="q" type="search" placeholder="Cari nama pelanggan atau barber" autocomplete="off">
+    <div class="panel" id="sales"></div>
     <button class="link" id="csv">Unduh transaksi (Excel)</button>`;
   if (view.querySelector('#csv')) view.querySelector('#csv').onclick = h.csv;
 
+  // Hanya daftar yang digambar ulang saat mengetik, supaya keyboard tetap terbuka.
+  const drawSales = text => {
+    const t = text.trim().toLowerCase();
+    const list = t ? r.sales.filter(s => `${s.customer_name} ${s.barber_name}`.toLowerCase().includes(t)) : r.sales;
+    view.querySelector('#sales').innerHTML = list.map(s => `<button class="line sale${s.voided_at ? ' void' : ''}" data-sale="${s.id}">
+      <span>${esc(s.customer_name || s.barber_name || 'Penjualan produk')}<small>${monthly ? dateTime(s.created_at) : time(s.created_at)} ${s.voided_at ? badge('Batal', 'red') : ''}</small></span>
+      <b>${rp(s.total)}</b></button>`).join('') || empty(t ? 'Tidak ada yang cocok.' : 'Belum ada transaksi.');
+    on(view.querySelector('#sales'), 'sale', h.open);
+  };
+  view.querySelector('#q').oninput = e => drawSales(e.target.value);
+  drawSales('');
   on(view, 'range', h.range);
-  on(view, 'sale', h.open);
 }

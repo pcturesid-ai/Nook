@@ -5,10 +5,22 @@ import { showPhone } from '../models/pelanggan.js';
 export function renderPelangganList(rows, h) {
   dock('');
   header('Pelanggan', h.back);
-  view.innerHTML = rows.length ? `<div class="panel">${rows.map(c => `<button class="line" data-open="${c.id}">
-    <span>${esc(c.name || showPhone(c.phone))}<small>${c.name ? esc(showPhone(c.phone)) + ', ' : ''}${c.visits} kunjungan, ${rp(c.spent)}${c.last_visit ? ', terakhir ' + new Date(c.last_visit).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : ''}</small></span><i>›</i></button>`).join('')}</div>`
-    : empty('Belum ada pelanggan. Pelanggan tersimpan otomatis kalau nomor WhatsApp diisi saat bayar.');
-  on(view, 'open', h.open);
+  if (!rows.length) {
+    view.innerHTML = empty('Belum ada pelanggan. Pelanggan tersimpan otomatis kalau nomor WhatsApp diisi saat bayar.');
+    return;
+  }
+  view.innerHTML = `<input id="q" type="search" placeholder="Cari nama atau nomor" autocomplete="off"><div class="panel" id="list"></div>`;
+  // Hanya daftar yang digambar ulang saat mengetik, supaya keyboard tetap terbuka.
+  const draw = text => {
+    const t = text.trim().toLowerCase();
+    const list = t ? rows.filter(c => `${c.name} ${showPhone(c.phone)} ${c.phone}`.toLowerCase().includes(t)) : rows;
+    view.querySelector('#list').innerHTML = list.map(c => `<button class="line" data-open="${c.id}">
+      <span>${esc(c.name || showPhone(c.phone))}<small>${c.name ? esc(showPhone(c.phone)) + ', ' : ''}${c.visits} kunjungan, ${rp(c.spent)}${c.last_visit ? ', terakhir ' + new Date(c.last_visit).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : ''}</small></span><i>›</i></button>`).join('')
+      || empty('Tidak ada yang cocok.');
+    on(view.querySelector('#list'), 'open', h.open);
+  };
+  view.querySelector('#q').oninput = e => draw(e.target.value);
+  draw('');
 }
 
 export function renderPelangganDetail(c, history, onSave) {

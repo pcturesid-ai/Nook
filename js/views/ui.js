@@ -58,4 +58,30 @@ export function onSubmit(selector, handler) {
   const form = $(selector);
   form.onsubmit = e => { e.preventDefault(); handler(form, form.querySelector('.primary')); };
 }
-export const loading = () => { view.innerHTML = empty('Memuat…'); scrollTo(0, 0); };
+export const badge = (text, kind = '') => `<span class="badge ${kind}">${esc(text)}</span>`;
+
+// Animasi memuat: kerangka abu-abu yang berkedip pelan.
+export const loading = () => {
+  view.innerHTML = '<div class="skeleton" role="status" aria-label="Memuat"><i></i><i></i><i></i><i></i></div>';
+  scrollTo(0, 0);
+};
+
+// Dialog konfirmasi bergaya Nook. Mengembalikan Promise<boolean>.
+export function ask(message, { ok = 'Ya', danger = false } = {}) {
+  let d = document.getElementById('ask');
+  if (!d) {
+    d = document.createElement('dialog');
+    d.id = 'ask';
+    document.body.append(d);
+  }
+  d.innerHTML = `<div class="stack"><h2>${esc(message)}</h2>
+    <button class="${danger ? 'danger-fill' : 'primary'}" data-ok>${esc(ok)}</button>
+    <button data-no>Batal</button></div>`;
+  return new Promise(resolve => {
+    d.onclose = () => resolve(d.returnValue === 'ok');
+    d.querySelector('[data-ok]').onclick = () => { d.returnValue = 'ok'; d.close(); };
+    d.querySelector('[data-no]').onclick = () => { d.returnValue = 'no'; d.close(); };
+    d.returnValue = 'no';
+    d.showModal();
+  });
+}

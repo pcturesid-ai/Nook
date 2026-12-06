@@ -1,4 +1,4 @@
-import { $, view, esc, empty, dock, on, openSheet, bindMoney, formData, onSubmit } from './ui.js';
+import { $, view, esc, empty, dock, on, openSheet, bindMoney, formData, onSubmit, ask } from './ui.js';
 import { rp, digits, grouped, time } from '../models/format.js';
 import { CATEGORIES } from '../models/kas.js';
 
@@ -81,8 +81,8 @@ export function renderCloseForm({ cashSales, drawerExpenses, opening }, onSave) 
   };
   f.querySelectorAll('[data-money]').forEach(el => bindMoney(el, refresh));
   refresh();
-  onSubmit('#cf', (form, btn) => {
-    if (!confirm('Tutup kasir hari ini? Ini tidak bisa diulang.')) return;
+  onSubmit('#cf', async (form, btn) => {
+    if (!(await ask('Tutup kasir hari ini? Ini tidak bisa diulang.', { ok: 'Tutup kasir' }))) return;
     onSave(digits(form.counted.value), form.note.value, btn);
   });
 }

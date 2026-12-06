@@ -4,7 +4,7 @@ import { isOwner } from '../models/role.js';
 import { resetCart } from '../models/cart.js';
 import { rp, digits } from '../models/format.js';
 import { renderMenu, renderShopForm, renderList, renderItemForm } from '../views/atur.js';
-import { sheet, toast } from '../views/ui.js';
+import { ask, sheet, toast } from '../views/ui.js';
 import { router, run } from './base.js';
 import { pelanggan } from './pelanggan.js';
 import { tim } from './tim.js';
@@ -69,8 +69,8 @@ function edit(table, id) {
   });
 }
 
-function logout() {
-  if (!confirm('Keluar dari akun kasir?')) return;
+async function logout() {
+  if (!(await ask('Keluar dari akun kasir?', { ok: 'Keluar', danger: true }))) return;
   api.logout();
   resetCart();
   router.login();

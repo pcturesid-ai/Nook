@@ -1,4 +1,4 @@
-import { $, view, esc, empty, dock, on, openSheet, formData, onSubmit } from './ui.js';
+import { $, view, esc, empty, dock, on, openSheet, formData, onSubmit, badge } from './ui.js';
 import { time, dateTime } from '../models/format.js';
 
 export function renderAntrian({ today, later }, nameOf, h) {
@@ -6,7 +6,7 @@ export function renderAntrian({ today, later }, nameOf, h) {
   const card = q => `
     <li class="panel queue ${q.status}">
       <div class="line"><b>${esc(q.customer_name)}</b><span class="muted">${q.scheduled_at ? (todayIds.has(q.id) ? time(q.scheduled_at) : dateTime(q.scheduled_at)) : time(q.created_at)}</span></div>
-      <div class="muted">${[q.status === 'serving' ? 'Sedang dikerjakan' : q.scheduled_at ? 'Booking' : 'Menunggu', nameOf('services', q.service_id), nameOf('barbers', q.barber_id)].filter(Boolean).map(esc).join(', ')}</div>
+      <div class="muted">${q.status === 'serving' ? badge('Dikerjakan', 'blue') : q.scheduled_at ? badge('Booking', 'amber') : badge('Menunggu')} ${[nameOf('services', q.service_id), nameOf('barbers', q.barber_id)].filter(Boolean).map(esc).join(', ')}</div>
       <div class="actions">
         <button class="link danger" data-cancel="${q.id}">Hapus</button>
         ${q.status === 'waiting' ? `<button data-serve="${q.id}">Mulai</button>` : ''}

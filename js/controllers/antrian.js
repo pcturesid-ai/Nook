@@ -3,7 +3,7 @@ import { resetCart, add } from '../models/cart.js';
 import * as Cart from '../models/cart.js';
 import { active, find } from '../models/master.js';
 import { renderAntrian, renderQueueForm } from '../views/antrian.js';
-import { sheet } from '../views/ui.js';
+import { ask, sheet } from '../views/ui.js';
 import { router, run } from './base.js';
 
 export async function antrian(seq) {
@@ -15,7 +15,7 @@ export async function antrian(seq) {
     add: form,
     reload: () => router.go('antrian'),
     serve: (id, btn) => change(btn, id, 'serving'),
-    cancel: (id, btn) => confirm('Hapus dari antrian?') && change(btn, id, 'cancelled'),
+    cancel: async (id, btn) => (await ask('Hapus dari antrian?', { ok: 'Hapus', danger: true })) && change(btn, id, 'cancelled'),
     bill: id => bill(data.rows.find(q => q.id === id)),
   });
 }
