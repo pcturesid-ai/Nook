@@ -7,6 +7,7 @@ import { renderMenu, renderShopForm, renderList, renderItemForm } from '../views
 import { sheet, toast } from '../views/ui.js';
 import { router, run } from './base.js';
 import { pelanggan } from './pelanggan.js';
+import { tim } from './tim.js';
 
 const TABLES = {
   barbers: { title: 'Barber', noun: 'barber', fields: [['name', 'Nama'], ['commission_pct', 'Komisi layanan (%)', 'pct', 40]], info: x => `Komisi ${Number(x.commission_pct)}%` },
@@ -32,9 +33,10 @@ function show() {
   if (!isOwner()) section = null;
   if (!section) {
     const items = !isOwner() ? [] : Object.entries(TABLES).map(([key, t]) => [key, t.title, `${active(key).length} aktif`]);
-    return renderMenu(isOwner() ? [['pelanggan', 'Pelanggan', `${master.customers.length} tersimpan`], ...items, ['shop', 'Info toko', 'Tampil di struk']] : [], { open, logout }, isOwner() ? 'Owner' : 'Kasir');
+    return renderMenu(isOwner() ? [['pelanggan', 'Pelanggan', `${master.customers.length} tersimpan`], ...items, ['tim', 'Kasir', 'Kode undangan'], ['shop', 'Info toko', 'Tampil di struk']] : [], { open, logout }, isOwner() ? 'Owner' : 'Kasir');
   }
   if (section === 'pelanggan') return run(null, () => pelanggan(back));
+  if (section === 'tim') return run(null, () => tim(back));
   if (section === 'shop') {
     return renderShopForm(master.shop, {
       back,

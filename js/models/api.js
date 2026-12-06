@@ -51,6 +51,13 @@ export const api = {
   async login(email, password) {
     save(await request('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } }));
   },
+  // true bila langsung masuk; false bila perlu konfirmasi email dulu.
+  async signup(email, password) {
+    const data = await request('/auth/v1/signup', { method: 'POST', body: { email, password } });
+    if (!data?.access_token) return false;
+    save(data);
+    return true;
+  },
   logout() { save(null); },
   role: async () => (await rest('app_users?select=role'))[0]?.role || null,
   // Supabase membatasi 1000 baris per permintaan, jadi diambil bertahap.

@@ -1,0 +1,7 @@
+-- Multi-toko. Sudah diterapkan di database (migrasi "multi_toko").
+-- * Tabel shops (menggantikan shop), kolom join_code untuk undangan kasir, status active/suspended.
+-- * Semua tabel data punya shop_id (default toko akun yang masuk); data lama menjadi toko pertama.
+-- * Semua policy dan fungsi dibatasi ke toko akun: private.my_shop().
+-- * Pendaftaran: create_shop(nama) untuk owner baru, join_shop(kode) untuk kasir,
+--   join_code() dan renew_join_code() khusus owner.
+-- Toko dinonaktifkan dengan: update public.shops set status = 'suspended' where id = '...';
