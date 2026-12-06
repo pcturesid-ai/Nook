@@ -61,10 +61,10 @@ export const api = {
   logout() { save(null); },
   role: async () => (await rest('app_users?select=role'))[0]?.role || null,
   // Supabase membatasi 1000 baris per permintaan, jadi diambil bertahap.
-  async list(table, query = '') {
+  async list(table, query = '', cols = '*') {
     const all = [];
     for (;;) {
-      const rows = await rest(`${table}?select=*&${query}&limit=1000&offset=${all.length}`);
+      const rows = await rest(`${table}?select=${cols}&${query}&limit=1000&offset=${all.length}`);
       all.push(...rows);
       if (rows.length < 1000) return all;
     }

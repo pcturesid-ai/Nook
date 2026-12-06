@@ -5,7 +5,7 @@ export const master = { shop: {}, barbers: [], services: [], products: [], custo
 
 export async function loadMaster() {
   const [shop, barbers, services, products, customers] = await Promise.all([
-    api.list('shops'), api.list('barbers', 'order=name'),
+    api.list('shops', '', 'id,name,address,footer,status'), api.list('barbers', 'order=name'),
     api.list('services', 'order=name'), api.list('products', 'order=name'),
     api.list('customers', 'order=name'),
   ]);
