@@ -1,11 +1,12 @@
 import { $, view, esc, empty, header, dock, on, openSheet, bindMoney, formData, onSubmit } from './ui.js';
 import { grouped } from '../models/format.js';
 
-export function renderMenu(items, h) {
+export function renderMenu(items, h, role) {
   dock('');
   header('Atur');
   view.innerHTML = `
-    <div class="panel">${items.map(([key, title, note]) => `<button class="line" data-open="${key}"><span>${title}<small>${note}</small></span><i>›</i></button>`).join('')}</div>
+    <div class="panel"><div class="line muted"><span>Masuk sebagai</span><b>${role}</b></div></div>
+    ${items.length ? `<div class="panel">${items.map(([key, title, note]) => `<button class="line" data-open="${key}"><span>${title}<small>${note}</small></span><i>›</i></button>`).join('')}</div>` : ''}
     <button class="link danger" id="logout">Keluar</button>`;
   on(view, 'open', h.open);
   $('#logout').onclick = h.logout;

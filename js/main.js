@@ -1,5 +1,6 @@
 // Titik masuk: menghubungkan menu bawah dengan controller.
 import { master } from './models/master.js';
+import { isOwner } from './models/role.js';
 import { nav, header, dock, loading } from './views/ui.js';
 import { router, run } from './controllers/base.js';
 import { login, start } from './controllers/auth.js';
@@ -18,6 +19,7 @@ router.go = async next => {
   tab = next;
   for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
   nav.hidden = false;
+  nav.querySelector('[data-tab=laporan]').hidden = !isOwner();
   dock('');
   header({ kasir: master.shop.name, antrian: 'Antrian', kas: 'Kas', laporan: 'Laporan', atur: 'Atur' }[tab]);
   loading();

@@ -1,4 +1,5 @@
 import { api } from '../models/api.js';
+import { me } from '../models/role.js';
 import { loadMaster } from '../models/master.js';
 import { renderLogin } from '../views/login.js';
 import { toast } from '../views/ui.js';
@@ -11,7 +12,8 @@ export const login = () => renderLogin((email, password, btn) => run(btn, async 
 
 export async function start() {
   if (!api.loggedIn()) return login();
-  if (!(await api.isStaff())) {
+  me.role = await api.role();
+  if (!me.role) {
     api.logout();
     login();
     return toast('Akun ini belum diberi akses kasir');

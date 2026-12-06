@@ -1,5 +1,6 @@
 import { api } from '../models/api.js';
 import { master, active, find, loadMaster, saveItem, saveShop } from '../models/master.js';
+import { isOwner } from '../models/role.js';
 import { resetCart } from '../models/cart.js';
 import { rp, digits } from '../models/format.js';
 import { renderMenu, renderShopForm, renderList, renderItemForm } from '../views/atur.js';
@@ -27,9 +28,10 @@ function open(next) {
 
 function show() {
   const back = () => open(null);
+  if (!isOwner()) section = null;
   if (!section) {
-    const items = Object.entries(TABLES).map(([key, t]) => [key, t.title, `${active(key).length} aktif`]);
-    return renderMenu([...items, ['shop', 'Info toko', 'Tampil di struk']], { open, logout });
+    const items = !isOwner() ? [] : Object.entries(TABLES).map(([key, t]) => [key, t.title, `${active(key).length} aktif`]);
+    return renderMenu(isOwner() ? [...items, ['shop', 'Info toko', 'Tampil di struk']] : [], { open, logout }, isOwner() ? 'Owner' : 'Kasir');
   }
   if (section === 'shop') {
     return renderShopForm(master.shop, {

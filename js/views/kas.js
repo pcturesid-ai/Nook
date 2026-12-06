@@ -2,7 +2,7 @@ import { $, view, esc, empty, dock, on, openSheet, bindMoney, formData, onSubmit
 import { rp, digits, time } from '../models/format.js';
 import { CATEGORIES } from '../models/kas.js';
 
-export function renderKas({ date, summary, expenses, closing, opening, spent }, h) {
+export function renderKas({ date, summary, expenses, closing, opening, spent, canVoid }, h) {
   const dateLabel = new Date(date + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
   view.innerHTML = `
     <div class="line head"><h2>${dateLabel}</h2></div>
@@ -17,7 +17,7 @@ export function renderKas({ date, summary, expenses, closing, opening, spent }, 
     <h2>Pengeluaran hari ini, ${rp(spent)}</h2>
     <div class="panel">${expenses.map(e => `<div class="line${e.voided_at ? ' void' : ''}">
       <span>${esc(CATEGORIES[e.category])}<small>${time(e.created_at)}${e.note ? ', ' + esc(e.note) : ''}${e.from_drawer ? '' : ', bukan dari laci'}${e.voided_at ? ', dibatalkan' : ''}</small></span>
-      <span><b>${rp(e.amount)}</b>${e.voided_at ? '' : `<br><button class="link danger" data-void="${e.id}">Batalkan</button>`}</span></div>`).join('') || empty('Belum ada pengeluaran.')}</div>`;
+      <span><b>${rp(e.amount)}</b>${e.voided_at || !canVoid ? '' : `<br><button class="link danger" data-void="${e.id}">Batalkan</button>`}</span></div>`).join('') || empty('Belum ada pengeluaran.')}</div>`;
   dock(`<div class="actions two"><button class="big" id="addExp">Catat pengeluaran</button>${closing ? '' : opening === null ? '<button class="primary big" id="open">Buka kasir</button>' : '<button class="primary big" id="close">Tutup kasir</button>'}</div>`);
   if ($('#open')) $('#open').onclick = h.open;
   $('#addExp').onclick = h.add;

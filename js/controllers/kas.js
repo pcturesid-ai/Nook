@@ -1,12 +1,13 @@
 import { getKas, openDay, addExpense, voidExpense, closeDay } from '../models/kas.js';
 import { renderKas, renderOpenForm, renderExpenseForm, renderCloseForm } from '../views/kas.js';
+import { isOwner } from '../models/role.js';
 import { sheet, toast } from '../views/ui.js';
 import { router, run } from './base.js';
 
 export async function kas(seq) {
   const data = await getKas();
   if (seq !== router.seq) return;
-  renderKas(data, {
+  renderKas({ ...data, canVoid: isOwner() }, {
     open: () => renderOpenForm((amount, btn) => run(btn, async () => {
       await openDay(data.date, amount);
       sheet.close();

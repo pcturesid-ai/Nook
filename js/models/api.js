@@ -52,7 +52,7 @@ export const api = {
     save(await request('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } }));
   },
   logout() { save(null); },
-  isStaff: async () => (await rest('app_users?select=user_id')).length > 0,
+  role: async () => (await rest('app_users?select=role'))[0]?.role || null,
   // Supabase membatasi 1000 baris per permintaan, jadi diambil bertahap.
   async list(table, query = '') {
     const all = [];
