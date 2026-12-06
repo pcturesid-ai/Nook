@@ -13,6 +13,16 @@ export function renderKasirKosong(title, onSetup) {
   $('#toAtur').onclick = onSetup;
 }
 
+export function renderKasirTerkunci(title, status, onGo) {
+  nav.hidden = false;
+  header(title);
+  dock('');
+  view.innerHTML = `<div class="panel stack"><h2>${status === 'tutup' ? 'Kasir hari ini sudah ditutup' : 'Kasir belum dibuka'}</h2>
+    <p>${status === 'tutup' ? 'Transaksi baru bisa dibuat lagi besok setelah kasir dibuka.' : 'Isi uang di laci dulu supaya transaksi bisa dicatat.'}</p>
+    ${status === 'tutup' ? '' : '<button class="primary" id="toKas">Buka kasir</button>'}</div>`;
+  if ($('#toKas')) $('#toKas').onclick = onGo;
+}
+
 export function renderKasir({ title, barbers, list, hasProducts, kind, cart, count, total }, h) {
   nav.hidden = false;
   header(title);

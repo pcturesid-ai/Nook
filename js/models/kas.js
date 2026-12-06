@@ -17,6 +17,14 @@ export async function getKas() {
   return { date, summary, expenses, closing, opening: opening?.amount ?? null, spent: expenses.filter(e => !e.voided_at).reduce((t, e) => t + e.amount, 0) };
 }
 
+// 'belum' (belum dibuka), 'buka', atau 'tutup'.
+export async function getDayStatus() {
+  const date = todayWIB();
+  const [[opening], [closing]] = await Promise.all([
+    api.list('cash_openings', `business_date=eq.${date}`), api.list('cash_closings', `business_date=eq.${date}`)]);
+  return closing ? 'tutup' : opening ? 'buka' : 'belum';
+}
+
 export const openDay = (date, amount) => api.insert('cash_openings', { business_date: date, amount });
 export const addExpense = e => api.insert('expenses', { ...e, note: e.note.trim() });
 export const voidExpense = id => api.update('expenses', id, { voided_at: new Date().toISOString() });

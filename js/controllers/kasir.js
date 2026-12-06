@@ -2,7 +2,8 @@ import { api } from '../models/api.js';
 import * as Cart from '../models/cart.js';
 import { master, active, find, loadMaster } from '../models/master.js';
 import { grouped } from '../models/format.js';
-import { renderKasir, renderKasirKosong } from '../views/kasir.js';
+import { getDayStatus } from '../models/kas.js';
+import { renderKasir, renderKasirKosong, renderKasirTerkunci } from '../views/kasir.js';
 import * as BayarView from '../views/bayar.js';
 import { toast } from '../views/ui.js';
 import { router } from './base.js';
@@ -10,15 +11,19 @@ import { showStruk } from './struk.js';
 
 let step = 'pilih';
 let kind = 'service';
+let status = 'belum';
 
-export function kasir() {
+export async function kasir(seq) {
   step = 'pilih';
+  status = await getDayStatus();
+  if (seq !== router.seq) return;
   pilih();
 }
 
 function pilih() {
   if (step === 'bayar' && Cart.lines().length) return bayar();
   step = 'pilih';
+  if (status !== 'buka') return renderKasirTerkunci(master.shop.name, status, () => router.go('kas'));
   const barbers = active('barbers'), services = active('services'), products = active('products');
   if (!services.length && !products.length) return renderKasirKosong(master.shop.name, () => router.go('atur'));
   if (!products.length) kind = 'service';
@@ -70,6 +75,7 @@ async function pay(btn) {
     await showStruk(id, true);
   } catch (e) {
     if (!api.loggedIn()) return router.login();
+    if (/Kasir (belum|hari ini)/.test(e.message)) { status = e.message.includes('belum') ? 'belum' : 'tutup'; step = 'pilih'; return pilih(); }
     if (!BayarView.showError(e.message)) toast(e.message);
   } finally {
     btn.disabled = false;
