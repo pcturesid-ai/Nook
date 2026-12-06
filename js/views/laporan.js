@@ -12,7 +12,8 @@ export function renderLaporan(r, ranges, h) {
       <strong>${rp(r.total)}</strong><span>${r.count} transaksi</span></div>
     <div class="panel">
       <div class="line"><span>Komisi barber</span><b>${rp(r.commission)}</b></div>
-      <div class="line"><span>Sisa setelah komisi</span><b>${rp(r.total - r.commission)}</b></div>
+      <div class="line"><span>Pengeluaran</span><b>${rp(r.expenses)}</b></div>
+      <div class="line"><span>Laba bersih</span><b>${rp(r.total - r.commission - r.expenses)}</b></div>
     </div>
     <h2>Per barber</h2>
     <div class="panel">${rows(r.byBarber, k => k, 'commission', v => `${v.n} transaksi, omzet ${rp(v.total)}`)}</div>

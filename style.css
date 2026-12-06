@@ -82,3 +82,5 @@ dialog h2 { margin: 0; font-size: 1.2rem; }
 pre { margin: 0; white-space: pre-wrap; font: .82rem/1.55 ui-monospace, monospace; background: var(--bg); border-radius: 12px; padding: 12px; }
 #toast { position: fixed; left: 16px; right: 16px; bottom: calc(150px + env(safe-area-inset-bottom)); max-width: 520px; margin: auto; padding: 12px 16px; border-radius: 12px; background: var(--ink); color: #fff; text-align: center; z-index: 5; }
 dialog > .stack:focus { outline: none; }
+.actions.two { display: flex; gap: 8px; margin: 0; } .actions.two .big { flex: 1; }
+nav button { font-size: .72rem; }

@@ -14,6 +14,7 @@ function bounds(range) {
 
 export async function getReport(range) {
   const [from, to] = bounds(range);
+  const expenses = (await api.list('expenses', `created_at=gte.${from.toISOString()}&created_at=lt.${to.toISOString()}&voided_at=is.null`)).reduce((t, e) => t + e.amount, 0);
   const sales = await api.list('sales', `created_at=gte.${from.toISOString()}&created_at=lt.${to.toISOString()}&order=created_at.desc`);
   const ok = sales.filter(s => !s.voided_at);
   const sum = key => ok.reduce((t, x) => t + x[key], 0);
@@ -22,6 +23,6 @@ export async function getReport(range) {
     if (k) { m[k] ||= { n: 0, total: 0, commission: 0 }; m[k].n++; m[k].total += s.total; m[k].commission += s.commission; }
     return m;
   }, {});
-  return { range, from, sales, count: ok.length, total: sum('total'), commission: sum('commission'),
+  return { range, from, sales, count: ok.length, total: sum('total'), commission: sum('commission'), expenses,
     byBarber: group('barber_name'), byPayment: group('payment_method') };
 }

@@ -7,8 +7,9 @@ import { kasir } from './controllers/kasir.js';
 import { antrian } from './controllers/antrian.js';
 import { laporan } from './controllers/laporan.js';
 import { atur } from './controllers/atur.js';
+import { kas } from './controllers/kas.js';
 
-const pages = { kasir, antrian, laporan, atur };
+const pages = { kasir, antrian, kas, laporan, atur };
 let tab = 'kasir';
 
 router.login = login;
@@ -18,7 +19,7 @@ router.go = async next => {
   for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
   nav.hidden = false;
   dock('');
-  header({ kasir: master.shop.name, antrian: 'Antrian', laporan: 'Laporan', atur: 'Atur' }[tab]);
+  header({ kasir: master.shop.name, antrian: 'Antrian', kas: 'Kas', laporan: 'Laporan', atur: 'Atur' }[tab]);
   loading();
   const seq = ++router.seq;
   await run(null, () => pages[tab](seq));

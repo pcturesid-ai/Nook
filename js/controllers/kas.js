@@ -1,0 +1,24 @@
+import { getKas, addExpense, voidExpense, closeDay } from '../models/kas.js';
+import { renderKas, renderExpenseForm, renderCloseForm } from '../views/kas.js';
+import { sheet, toast } from '../views/ui.js';
+import { router, run } from './base.js';
+
+export async function kas(seq) {
+  const data = await getKas();
+  if (seq !== router.seq) return;
+  renderKas(data, {
+    add: () => renderExpenseForm((e, btn) => run(btn, async () => {
+      await addExpense(e);
+      sheet.close();
+      await router.go('kas');
+    })),
+    void: (id, btn) => confirm('Batalkan pengeluaran ini?') && run(btn, async () => { await voidExpense(id); await router.go('kas'); }),
+    close: () => renderCloseForm({ cashSales: data.summary.cash_sales, drawerExpenses: data.summary.drawer_expenses },
+      (opening, counted, note, btn) => run(btn, async () => {
+        await closeDay(data.date, opening, counted, note);
+        sheet.close();
+        toast('Kasir ditutup');
+        await router.go('kas');
+      })),
+  });
+}
