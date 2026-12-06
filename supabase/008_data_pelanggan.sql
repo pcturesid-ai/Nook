@@ -1,0 +1,3 @@
+-- Data pelanggan: tersimpan otomatis dari nomor WhatsApp saat transaksi (nomor dinormalkan ke 62...).
+-- Tabel customers, kolom sales.customer_id, view customer_stats (kunjungan, belanja, terakhir datang),
+-- fungsi private.norm_phone, dan create_sale yang mengisi pelanggan. Sudah diterapkan di database.

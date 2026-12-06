@@ -1,7 +1,8 @@
 import { $, view, nav, esc, segmented, header, dock, on, bindMoney } from './ui.js';
 import { rp, digits, PAY } from '../models/format.js';
+import { showPhone } from '../models/pelanggan.js';
 
-export function renderBayar({ cart, lines, barber }, h) {
+export function renderBayar({ cart, lines, barber, customers = [] }, h) {
   nav.hidden = true;
   header('Pembayaran', h.back);
 
@@ -19,8 +20,11 @@ export function renderBayar({ cart, lines, barber }, h) {
       <label>Diskon<input id="cDisc" inputmode="numeric" value="${esc(cart.disc)}"></label>
       ${segmented('disc', { rp: 'Rupiah', pct: 'Persen' }, cart.discType)}</div>` : ''}
     ${cart.showCust ? `<div class="panel stack">
-      <label>Nama pelanggan<input id="cName" value="${esc(cart.name)}"></label>
-      <label>Nomor WhatsApp<input id="cPhone" inputmode="tel" placeholder="08…" value="${esc(cart.phone)}"></label></div>` : ''}
+      <label>Nomor WhatsApp<input id="cPhone" inputmode="tel" placeholder="08…" list="custPhones" autocomplete="off" value="${esc(cart.phone)}"></label>
+      <label>Nama pelanggan<input id="cName" list="custNames" autocomplete="off" value="${esc(cart.name)}"></label>
+      <small id="custHint"></small>
+      <datalist id="custPhones">${customers.map(c => `<option value="${esc(showPhone(c.phone))}" label="${esc(c.name)}"></option>`).join('')}</datalist>
+      <datalist id="custNames">${customers.filter(c => c.name).map(c => `<option value="${esc(c.name)}" label="${esc(showPhone(c.phone))}"></option>`).join('')}</datalist></div>` : ''}
     ${segmented('pay', PAY, cart.pay)}
     ${cart.pay === 'tunai' ? `
       <label class="money"><span>Uang diterima</span><input id="cCash" inputmode="numeric" placeholder="Uang pas" value="${esc(cart.cash)}"></label>
@@ -54,6 +58,11 @@ export function updateTotals({ total, subtotal, discount, cash, quick }, onQuick
   $('#change').innerHTML = cash ? `<span>${diff < 0 ? 'Kurang' : 'Kembalian'}</span><b>${rp(Math.abs(diff))}</b>` : '';
 }
 
+export function setCustomerFields({ name, phone, hint }) {
+  if (name !== undefined && $('#cName')) $('#cName').value = name;
+  if (phone !== undefined && $('#cPhone')) $('#cPhone').value = phone;
+  if ($('#custHint')) $('#custHint').textContent = hint || '';
+}
 export const setCashInput = value => ($('#cCash').value = value);
 export const focus = selector => $(selector)?.focus();
 export function showError(message) {

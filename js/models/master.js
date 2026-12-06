@@ -1,14 +1,15 @@
 // Data induk: toko, barber, layanan, produk.
 import { api } from './api.js';
 
-export const master = { shop: {}, barbers: [], services: [], products: [] };
+export const master = { shop: {}, barbers: [], services: [], products: [], customers: [] };
 
 export async function loadMaster() {
-  const [shop, barbers, services, products] = await Promise.all([
+  const [shop, barbers, services, products, customers] = await Promise.all([
     api.list('shop'), api.list('barbers', 'order=name'),
     api.list('services', 'order=name'), api.list('products', 'order=name'),
+    api.list('customers', 'order=name'),
   ]);
-  Object.assign(master, { shop: shop[0], barbers, services, products });
+  Object.assign(master, { shop: shop[0], barbers, services, products, customers });
 }
 
 export const active = table => master[table].filter(x => x.active);

@@ -2,6 +2,7 @@ import { api } from '../models/api.js';
 import * as Cart from '../models/cart.js';
 import { master, active, find, loadMaster } from '../models/master.js';
 import { grouped } from '../models/format.js';
+import { findByPhone, findByName, showPhone } from '../models/pelanggan.js';
 import { getDayStatus } from '../models/kas.js';
 import { renderKasir, renderKasirKosong, renderKasirTerkunci } from '../views/kasir.js';
 import * as BayarView from '../views/bayar.js';
@@ -54,12 +55,24 @@ function bayar() {
     { total: Cart.total(), subtotal: Cart.subtotal(), discount: Cart.discount(), cash: cart.cash, quick: Cart.quickCash() },
     value => { cart.cash = grouped(value); BayarView.setCashInput(cart.cash); refresh(); });
 
-  BayarView.renderBayar({ cart, lines: Cart.lines(), barber: find('barbers', cart.barber) }, {
+  BayarView.renderBayar({ cart, lines: Cart.lines(), barber: find('barbers', cart.barber), customers: master.customers }, {
     back: () => { step = 'pilih'; pilih(); },
     open: (flag, field) => { cart[flag] = true; bayar(); BayarView.focus(field); },
     discType: type => { cart.discType = type; cart.disc = ''; bayar(); },
     method: pay => { cart.pay = pay; bayar(); },
-    input: (key, value) => { cart[key] = value; refresh(); },
+    input: (key, value) => {
+      cart[key] = value;
+      if (key === 'phone') {
+        const c = findByPhone(master.customers, value);
+        if (c && !cart.name) cart.name = c.name;
+        BayarView.setCustomerFields({ name: c ? cart.name : undefined, hint: c ? 'Pelanggan lama' : '' });
+      }
+      if (key === 'name' && !cart.phone) {
+        const c = findByName(master.customers, value);
+        if (c) { cart.phone = showPhone(c.phone); BayarView.setCustomerFields({ phone: cart.phone, hint: 'Pelanggan lama' }); }
+      }
+      refresh();
+    },
     pay,
   });
   refresh();

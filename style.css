@@ -84,3 +84,4 @@ pre { margin: 0; white-space: pre-wrap; font: .82rem/1.55 ui-monospace, monospac
 dialog > .stack:focus { outline: none; }
 .actions.two { display: flex; gap: 8px; margin: 0; } .actions.two .big { flex: 1; }
 nav button { font-size: .72rem; }
+.button-link { display: grid; place-items: center; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; color: var(--blue); font-weight: 550; text-decoration: none; }
